@@ -1,15 +1,15 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom, domClasses } from './helpers/dom';
 import { Box3, Mesh, MeshPhongMaterial, type Object3D } from 'three';
 import URDFLoader from 'urdf-loader';
 import { parseUrdfWithCapsules } from '../../src/renderer/parseUrdf';
 
-const dom = new JSDOM();
+const dom = createDom();
 Object.assign(globalThis, {
   DOMParser: dom.window.DOMParser,
-  Document: dom.window.Document,
-  Element: dom.window.Element
+  Document: domClasses.Document,
+  Element: domClasses.Element
 });
 
 function loader() {

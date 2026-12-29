@@ -9,7 +9,7 @@ order: 10
 identical between hosts. The two rules are:
 
 1. **No direct imports of Node-only modules** (`node:fs`, `node:path`,
-   `jsdom`, …). The browser bundle refuses if you violate this.
+   `@xmldom/xmldom`, …). The browser bundle refuses if you violate this.
 2. **Fs/path/DOM access goes through `CoreIo`**, an interface defined in
    `src/core/io.ts`.
 
@@ -48,7 +48,10 @@ import './core/io.node';  // side-effect: calls setCoreIo(nodeImpl)
 import './ioBrowser';      // side-effect: calls setCoreIo(browserImpl)
 ```
 
-The node impl wires `node:fs`, `node:path`, and `jsdom`'s DOM. The
+The node impl wires `node:fs`, `node:path`, and `@xmldom/xmldom` (strict:
+any xmldom warning becomes a `<parsererror>` document, matching the
+browser). Unit tests that need a browser-like DOM use happy-dom
+(`test/unit/helpers/dom.ts`). The
 browser impl wires the [`BrowserVfs`](./browser.md), a tiny POSIX path
 utility, and the native `globalThis.DOMParser` / `XMLSerializer`.
 

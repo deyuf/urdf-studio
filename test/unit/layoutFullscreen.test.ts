@@ -2,10 +2,10 @@
 
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom } from './helpers/dom';
 import { createLayoutController } from '../../src/renderer/layout/fullscreen';
 
-const dom = new JSDOM('<!doctype html><html><body><div class="workspace" id="workspace"></div></body></html>');
+const dom = createDom('<!doctype html><html><body><div class="workspace" id="workspace"></div></body></html>');
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
 g.document = dom.window.document;

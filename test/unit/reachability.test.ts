@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom, domClasses } from './helpers/dom';
 import * as THREE from 'three';
 import URDFLoader from 'urdf-loader';
 import type { URDFRobot } from 'urdf-loader/src/URDFClasses';
@@ -16,13 +16,13 @@ import {
   type ChainSamples
 } from '../../src/renderer/logic/reachMap';
 
-const dom = new JSDOM('<!doctype html><html><body><div id="reach-status"></div><div id="reach-legend" hidden><span id="reach-legend-max"></span></div></body></html>');
+const dom = createDom('<!doctype html><html><body><div id="reach-status"></div><div id="reach-legend" hidden><span id="reach-legend-max"></span></div></body></html>');
 Object.assign(globalThis, {
   document: dom.window.document,
   window: dom.window,
   DOMParser: dom.window.DOMParser,
-  Document: dom.window.Document,
-  Element: dom.window.Element
+  Document: domClasses.Document,
+  Element: domClasses.Element
 });
 
 // A small arm exercising everything the fast kinematics must match:
