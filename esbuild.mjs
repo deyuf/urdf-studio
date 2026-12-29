@@ -26,10 +26,8 @@ async function copyMedia(includeTestWorker = false) {
   // the renderer test harness uses it to render screenshots with the
   // same palette as the real web app.
   await copyFile('src/web/ui/web.css', 'dist/media/web.css');
-  await copyFile(
-    'node_modules/jsdom/lib/jsdom/living/xhr/xhr-sync-worker.js',
-    'dist/xhr-sync-worker.js'
-  ).catch(() => undefined);
+  // jsdom is a test-only dependency (the extension host parses XML with
+  // xmldom), so its sync-XHR worker is only needed beside the test bundles.
   if (includeTestWorker) {
     await mkdir('dist/test', { recursive: true });
     await copyFile(
@@ -68,7 +66,7 @@ const extensionBuilds = (includeTests, testEntries = []) => {
       platform: 'node',
       format: 'cjs',
       target: 'node18',
-      external: ['vscode', './xhr-sync-worker.js']
+      external: ['vscode']
     },
     {
       ...common,

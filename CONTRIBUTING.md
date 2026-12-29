@@ -37,7 +37,7 @@ browser app:
                      ▲
        ┌─────────────┴─────────────┐
    io.node.ts                   ioBrowser.ts
-   (node:fs + jsdom)            (File System Access + DOM)
+   (node:fs + xmldom)           (File System Access + DOM)
        ▲                              ▲
   src/extension.ts               src/web/host.ts
        ▲                              ▲

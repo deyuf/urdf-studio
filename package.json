@@ -160,8 +160,7 @@
     "@codemirror/view": "^6.43.0",
     "@lezer/highlight": "^1.2.3",
     "@lezer/xml": "^1.0.6",
-    "@xmldom/xmldom": "^0.8.11",
-    "jsdom": "^26.1.0",
+    "@xmldom/xmldom": "^0.8.15",
     "jspdf": "^4.2.1",
     "three": "^0.184.0",
     "three-mesh-bvh": "^0.8.3",
@@ -181,6 +180,7 @@
     "@vscode/test-electron": "^2.5.2",
     "esbuild": "^0.28.0",
     "eslint": "^10.4.0",
+    "jsdom": "^26.1.0",
     "marked": "^18.0.4",
     "typescript": "^6.0.3"
   }

@@ -5,8 +5,6 @@
 import {
     getUrlBase,
     removeEndCommentsFromArray,
-    getElementsWithName,
-    deepClone,
     isOperator,
     isString,
     isNumber,
@@ -17,6 +15,49 @@ import {
     PARENT_SCOPE,
 } from 'xacro-parser/src/utils.js';
 import { ExpressionParser } from 'xacro-parser/src/ExpressionParser.js';
+
+// Local patch: the parser runs on the browser DOM and on @xmldom/xmldom (the
+// VS Code host and the tests). xmldom has no `children`, its node lists are
+// not iterable, and text nodes have `childNodes === null`, so walk lists by
+// index and filter elements ourselves.
+function nodeList(list) {
+    const result = [];
+    if (!list) {
+        return result;
+    }
+    for (let i = 0, l = list.length; i < l; i++) {
+        result.push(list[i]);
+    }
+    return result;
+}
+
+function elementChildren(node) {
+    return nodeList(node.childNodes).filter(child => child.nodeType === 1);
+}
+
+// Replaces upstream utils' getElementsWithName, which reads `children`.
+function getElementsWithName(node, name, res = []) {
+    if (node.tagName === name) {
+        res.push(node);
+    }
+    for (const child of elementChildren(node)) {
+        getElementsWithName(child, name, res);
+    }
+    return res;
+}
+
+// Replaces upstream utils' deepClone, which reads `childNodes.length` of text
+// nodes. Deep clone a node without the macro or property tags.
+function deepClone(node, stripPropsMacros) {
+    const cloned = node.cloneNode();
+    for (const child of nodeList(node.childNodes)) {
+        const tagName = child.tagName;
+        if (!stripPropsMacros || (tagName !== 'xacro:property' && tagName !== 'xacro:macro')) {
+            cloned.appendChild(deepClone(child, stripPropsMacros));
+        }
+    }
+    return cloned;
+}
 
 // Local patch: guards against inputs that would otherwise never finish.
 // Python xacro also stops at these, so well-formed files are unaffected.
@@ -290,10 +331,10 @@ export class XacroParser {
 
             // Modify the properties with macro param inputs
             let children = [];
-            for (const c of node.children) {
+            for (const c of elementChildren(node)) {
                 await processNode(c, ogProperties, ogMacros, children);
             }
-            children = children.filter(c => c.nodeType === c.ELEMENT_NODE);
+            children = children.filter(c => c.nodeType === 1);
 
             let blockCount = 0;
             for (const p in macro.params) {
@@ -304,14 +345,14 @@ export class XacroParser {
                     properties[p] = [children[blockCount]];
                     blockCount++;
                 } else if (param.type === 'MULTI_BLOCK') {
-                    properties[p] = [...children.filter(c => c.tagName === p)[0].childNodes];
+                    properties[p] = nodeList(children.filter(c => c.tagName === p)[0].childNodes);
                 } else {
                     properties[p] = evaluateAttribute(macro.params[p].def, ogProperties);
                 }
             }
 
             // Expand the macro
-            const macroChildren = [...macro.node.childNodes];
+            const macroChildren = nodeList(macro.node.childNodes);
             for (const c of macroChildren) {
                 const nodes = [];
                 await processNode(c, properties, macros, nodes);
@@ -393,12 +434,15 @@ export class XacroParser {
 
         // Recursively process and expand a node
         async function processNode(node, properties, macros, resultsList = []) {
-            if (node.nodeType === node.TEXT_NODE) {
+            if (node.nodeType === 3) {
                 const res = node.cloneNode();
-                res.textContent = evaluateAttribute(res.textContent, properties, true);
+                // Coerce like the DOM's textContent setter does (null → ''); xmldom
+                // would keep a number as-is and fail later when serializing.
+                const text = evaluateAttribute(res.textContent, properties, true);
+                res.textContent = text == null ? '' : String(text);
                 resultsList.push(res);
                 return;
-            } else if (node.nodeType !== node.ELEMENT_NODE) {
+            } else if (node.nodeType !== 1) {
                 resultsList.push(node.cloneNode());
                 return;
             }
@@ -440,7 +484,7 @@ export class XacroParser {
                     } else if (node.hasAttribute('default')) {
                         value = node.getAttribute('default');
                     } else {
-                        const childNodes = [...node.childNodes];
+                        const childNodes = nodeList(node.childNodes);
                         value = [];
                         for (const c of childNodes) {
                             value.push(deepClone(c, false));
@@ -512,7 +556,7 @@ export class XacroParser {
                     }
 
                     if (bool) {
-                        const childNodes = [...node.childNodes];
+                        const childNodes = nodeList(node.childNodes);
                         for (const c of childNodes) {
                             await processNode(c, properties, macros, resultsList);
                         }
@@ -539,7 +583,7 @@ export class XacroParser {
                     includeStack.push(includeKey);
                     try {
                         const includeContent = await loadInclude(filePath);
-                        const childNodes = [...includeContent.children[0].childNodes];
+                        const childNodes = nodeList(elementChildren(includeContent)[0].childNodes);
                         for (const c of childNodes) {
                             await processNode(c, properties, macros, resultsList);
                         }
@@ -551,7 +595,11 @@ export class XacroParser {
                 }
                 case 'xacro:arg': {
                     const name = node.getAttribute('name');
-                    argumentDefaults[name] = evaluateAttribute(node.getAttribute('default'), properties, true);
+                    // hasAttribute: xmldom returns '' rather than null for a missing
+                    // attribute, which would hide "Undefined substitution argument".
+                    argumentDefaults[name] = node.hasAttribute('default')
+                        ? evaluateAttribute(node.getAttribute('default'), properties, true)
+                        : null;
                     return;
                 }
                 case 'xacro:attribute':
@@ -570,10 +618,10 @@ export class XacroParser {
                         for (let i = 0, l = res.attributes.length; i < l; i++) {
                             const attr = res.attributes[i];
                             const value = evaluateAttribute(attr.value, properties, true);
-                            res.setAttribute(attr.name, value);
+                            res.setAttribute(attr.name, String(value));
                         }
 
-                        const childNodes = [...node.childNodes];
+                        const childNodes = nodeList(node.childNodes);
                         const resultChildren = [];
                         for (let i = 0, l = childNodes.length; i < l; i++) {
                             await processNode(childNodes[i], properties, macros, resultChildren);
@@ -608,9 +656,10 @@ export class XacroParser {
         // Process a document node with a new property and macro scope
         async function processXacro(xacro, properties, macros) {
             const res = xacro.cloneNode();
-            for (let i = 0, l = xacro.children.length; i < l; i++) {
+            const xacroChildren = elementChildren(xacro);
+            for (let i = 0, l = xacroChildren.length; i < l; i++) {
                 const child = [];
-                await processNode(xacro.children[i], properties, macros, child);
+                await processNode(xacroChildren[i], properties, macros, child);
 
                 const root = child[0];
                 root.removeAttribute('xmlns:xacro');

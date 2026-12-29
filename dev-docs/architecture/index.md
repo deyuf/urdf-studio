@@ -24,7 +24,7 @@ codebase**. This section explains how that's organized.
 ┌───────────┴────────────┐              ┌───────────┴────────────┐
 │  src/extension.ts      │              │  src/web/host.ts       │
 │  src/core/io.node.ts   │              │  src/web/ioBrowser.ts  │
-│  jsdom · node:fs/path  │              │  FileSystemAccess · DOM│
+│ xmldom · node:fs/path │              │  FileSystemAccess · DOM│
 └───────────┬────────────┘              └───────────┬────────────┘
             │  postMessage                          │  window.postMessage
             ▼                                       ▼

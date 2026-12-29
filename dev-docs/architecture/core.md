@@ -48,7 +48,9 @@ import './core/io.node';  // side-effect: calls setCoreIo(nodeImpl)
 import './ioBrowser';      // side-effect: calls setCoreIo(browserImpl)
 ```
 
-The node impl wires `node:fs`, `node:path`, and `jsdom`'s DOM. The
+The node impl wires `node:fs`, `node:path`, and `@xmldom/xmldom` (strict:
+any xmldom warning becomes a `<parsererror>` document, matching the
+browser). jsdom is a dev dependency used only by the unit tests. The
 browser impl wires the [`BrowserVfs`](./browser.md), a tiny POSIX path
 utility, and the native `globalThis.DOMParser` / `XMLSerializer`.
 
