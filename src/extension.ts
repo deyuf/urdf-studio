@@ -41,6 +41,9 @@ interface WebviewPackageMap {
   [packageName: string]: string;
 }
 
+// When to re-check watched files after (re)creating the watcher; see refreshWatcher.
+const WATCH_SETTLE_CHECKS_MS = [500, 2000, 5000];
+
 interface ActivePreview {
   document: UrdfDocument;
   panel: vscode.WebviewPanel;
@@ -48,6 +51,7 @@ interface ActivePreview {
   watcher: vscode.FileSystemWatcher | undefined;
   watchedFiles: Set<string>;
   reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  watchSettleTimers: ReturnType<typeof setTimeout>[];
   metadata?: RobotMetadata;
   semanticSourceFile?: string;
   pendingState?: { pose: Record<string, number>; camera?: PreviewState['camera'] };
@@ -89,7 +93,8 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
       xacroArgs: this.getDefaultXacroArgs(),
       watcher: undefined,
       watchedFiles: new Set(),
-      reloadTimer: undefined
+      reloadTimer: undefined,
+      watchSettleTimers: []
     };
     this.previews.add(preview);
     this.activePreview = preview;
@@ -117,6 +122,7 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
     });
     webviewPanel.onDidDispose(() => {
       preview.watcher?.dispose();
+      this.clearWatchSettleTimers(preview);
       if (preview.reloadTimer) {
         clearTimeout(preview.reloadTimer);
       }
@@ -264,6 +270,7 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
     // already-expanded URDF, so skip xacro expansion and analyze it directly.
     // The on-disk watcher is left untouched (the edit hasn't been saved yet).
     let rendered: Awaited<ReturnType<typeof renderRobotDocument>>;
+    let renderStartedAt = 0;
     if (overrideUrdf !== undefined) {
       rendered = {
         sourcePath: preview.document.uri.fsPath,
@@ -275,6 +282,7 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
       };
     } else {
       log(`Loading: ${preview.document.uri.fsPath}`);
+      renderStartedAt = Date.now();
       rendered = await renderRobotDocument(preview.document.uri.fsPath, packages, preview.xacroArgs);
     }
     const metadata = analyzeUrdf(rendered.urdf, preview.document.uri.fsPath, packages);
@@ -287,7 +295,7 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
     preview.semanticSourceFile = semantic.sourceFile;
 
     if (overrideUrdf === undefined) {
-      this.refreshWatcher(preview, [preview.document.uri.fsPath, ...rendered.includedFiles]);
+      this.refreshWatcher(preview, [preview.document.uri.fsPath, ...rendered.includedFiles], renderStartedAt);
     }
 
     const savedState = preview.pendingState ?? this.getPreviewState(preview.document.uri);
@@ -317,12 +325,13 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
     testLog('sent:loadRobot');
   }
 
-  private refreshWatcher(preview: ActivePreview, filePaths: string[]): void {
+  private refreshWatcher(preview: ActivePreview, filePaths: string[], renderStartedAt: number): void {
     const wantedFiles = new Set(filePaths.filter(Boolean).map(filePath => path.resolve(filePath)));
     if (preview.watchedFiles.size === wantedFiles.size && Array.from(wantedFiles).every(file => preview.watchedFiles.has(file))) {
       return;
     }
     preview.watcher?.dispose();
+    this.clearWatchSettleTimers(preview);
     preview.watchedFiles = wantedFiles;
     if (wantedFiles.size === 0) {
       preview.watcher = undefined;
@@ -340,6 +349,32 @@ class UrdfStudioProvider implements vscode.CustomReadonlyEditorProvider<UrdfDocu
     watcher.onDidCreate(triggerReload);
     watcher.onDidDelete(triggerReload);
     preview.watcher = watcher;
+
+    // createFileSystemWatcher returns before the OS-level watch is armed (for
+    // files outside the workspace that can take a while), and the files were
+    // read before the watcher existed at all. A save in that gap raises no
+    // event, so check modification times a few times while the watch settles
+    // and reload once if anything changed after rendering started.
+    const files = Array.from(wantedFiles);
+    const check = async () => {
+      if (preview.watcher !== watcher) {
+        return;
+      }
+      for (const file of files) {
+        const mtime = await fs.stat(file).then(stat => stat.mtimeMs, () => undefined);
+        if (mtime !== undefined && mtime > renderStartedAt && preview.watcher === watcher) {
+          this.clearWatchSettleTimers(preview);
+          this.scheduleReload(preview, 'changed');
+          return;
+        }
+      }
+    };
+    preview.watchSettleTimers = WATCH_SETTLE_CHECKS_MS.map(delay => setTimeout(() => void check(), delay));
+  }
+
+  private clearWatchSettleTimers(preview: ActivePreview): void {
+    preview.watchSettleTimers.forEach(timer => clearTimeout(timer));
+    preview.watchSettleTimers = [];
   }
 
   private scheduleReload(preview: ActivePreview, _reason: string): void {
