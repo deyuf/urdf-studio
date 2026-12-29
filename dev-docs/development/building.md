@@ -104,7 +104,7 @@ overrides the first `# heading` as the page title.
 | `--web` | `dist-web/app.js` | `browser` | `chrome114, firefox115, safari17` |
 
 `--production` adds minification and strips sourcemaps. `--web --serve`
-runs the dev server. The web build marks `jsdom`, `node:fs`, `node:path`,
+runs the dev server. The web build marks `node:fs`, `node:path`,
 `node:url` as `external` so Node-only code paths in `core/` never get
 pulled into the browser bundle.
 
@@ -113,5 +113,4 @@ A useful sanity check after changes:
 ```bash
 node esbuild.mjs --web --production
 grep -c '"node:' dist-web/app.js   # should be 0
-grep -c 'jsdom'  dist-web/app.js   # should be 0
 ```

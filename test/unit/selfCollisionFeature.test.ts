@@ -10,10 +10,10 @@
 
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom } from './helpers/dom';
 import { SelfCollision, type SelfCollisionDeps } from '../../src/renderer/features/selfCollision';
 
-const dom = new JSDOM('<!doctype html><html><body><div id="collide-hud"></div></body></html>');
+const dom = createDom('<!doctype html><html><body><div id="collide-hud"></div></body></html>');
 (globalThis as { document: Document }).document = dom.window.document;
 (globalThis as { window: Window }).window = dom.window as unknown as Window;
 

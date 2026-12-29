@@ -15,7 +15,7 @@ const common = {
   logLevel: 'info'
 };
 
-async function copyMedia(includeTestWorker = false) {
+async function copyMedia() {
   await mkdir('dist/media', { recursive: true });
   await copyFile('media/styles.css', 'dist/media/styles.css');
   await copyFile('media/palette.css', 'dist/media/palette.css');
@@ -26,15 +26,6 @@ async function copyMedia(includeTestWorker = false) {
   // the renderer test harness uses it to render screenshots with the
   // same palette as the real web app.
   await copyFile('src/web/ui/web.css', 'dist/media/web.css');
-  // jsdom is a test-only dependency (the extension host parses XML with
-  // xmldom), so its sync-XHR worker is only needed beside the test bundles.
-  if (includeTestWorker) {
-    await mkdir('dist/test', { recursive: true });
-    await copyFile(
-      'node_modules/jsdom/lib/jsdom/living/xhr/xhr-sync-worker.js',
-      'dist/test/xhr-sync-worker.js'
-    ).catch(() => undefined);
-  }
 }
 
 async function copyWebAssets() {
@@ -92,7 +83,7 @@ const extensionBuilds = (includeTests, testEntries = []) => {
         platform: 'node',
         format: 'cjs',
         target: 'node18',
-        external: ['vscode', './xhr-sync-worker.js']
+        external: ['vscode']
       });
     }
   }
@@ -118,18 +109,18 @@ async function buildExtension() {
     await mkdir('dist/test', { recursive: true });
   }
   await Promise.all(extensionBuilds(buildTests, testEntries).map(options => esbuild.build(options)));
-  await copyMedia(buildTests);
+  await copyMedia();
 }
 
 async function watchExtension() {
   const contexts = await Promise.all(extensionBuilds(false, []).map(options => esbuild.context(options)));
   await Promise.all(contexts.map(context => context.watch()));
-  await copyMedia(false);
+  await copyMedia();
   console.log('URDF Studio watch started.');
 }
 
 // Web build options. The web entry never imports io.node, but the core module
-// graph carries optional jsdom-side helpers via the xacro-parser vendor. Mark
+// graph carries optional Node-side helpers via the xacro-parser vendor. Mark
 // Node-only packages as external so esbuild does not try to resolve them.
 //
 // splitting=true + outdir (not outfile) enables ESM code-splitting so that
@@ -146,7 +137,7 @@ const webBuildOptions = {
   platform: 'browser',
   format: 'esm',
   target: ['chrome114', 'firefox115', 'safari17'],
-  external: ['jsdom', 'node:fs', 'node:path', 'node:url']
+  external: ['node:fs', 'node:path', 'node:url']
 };
 
 async function buildWeb() {

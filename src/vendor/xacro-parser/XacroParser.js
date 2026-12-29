@@ -103,7 +103,7 @@ export class XacroParser {
         this.expressionParser = new ExpressionParser();
         this.workingPath = '';
         // Optional DOMParser injection — when set, used in place of the
-        // global `DOMParser`. Lets hosts (Node + jsdom, browser native) pass
+        // global `DOMParser`. Lets hosts (Node + xmldom, browser native) pass
         // their own parser without mutating globalThis.
         this.domParser = null;
     }

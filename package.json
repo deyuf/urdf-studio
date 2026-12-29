@@ -171,7 +171,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.59.1",
-    "@types/jsdom": "^21.1.7",
     "@types/node": "^24.10.1",
     "@types/three": "^0.184.0",
     "@types/vscode": "^1.86.0",
@@ -180,7 +179,7 @@
     "@vscode/test-electron": "^2.5.2",
     "esbuild": "^0.28.0",
     "eslint": "^10.4.0",
-    "jsdom": "^26.1.0",
+    "happy-dom": "^21.0.4",
     "marked": "^18.0.4",
     "typescript": "^6.0.3"
   }

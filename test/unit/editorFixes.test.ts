@@ -5,11 +5,11 @@ import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { EditorState, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { JSDOM } from 'jsdom';
+import { createDom } from './helpers/dom';
 import { QUICK_FIXES } from '../../src/editor/fixes';
 import type { StudioDiagnostic } from '../../src/core/types';
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>');
+const dom = createDom('<!doctype html><html><body></body></html>');
 const g = globalThis as Record<string, unknown>;
 g.window = dom.window;
 g.document = dom.window.document;

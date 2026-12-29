@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom } from './helpers/dom';
 import { mountSourcePane, VIRTUALIZE_THRESHOLD_LINES } from '../../src/renderer/logic/sourcePane';
 
 // Single JSDOM window shared across tests. The new sourcePane is backed by
@@ -12,7 +12,7 @@ import { mountSourcePane, VIRTUALIZE_THRESHOLD_LINES } from '../../src/renderer/
 // the Playwright suite in test/renderer/editor.spec.ts which runs in real
 // Chromium. This file confines itself to contract-level smoke tests.
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>');
+const dom = createDom('<!doctype html><html><body></body></html>');
 const { window } = dom;
 const w = window as unknown as Record<string, unknown>;
 // navigator is non-writable in modern Node — leave the host one alone.

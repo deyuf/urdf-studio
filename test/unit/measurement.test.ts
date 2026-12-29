@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert';
 import test from 'node:test';
-import { JSDOM } from 'jsdom';
+import { createDom } from './helpers/dom';
 import * as THREE from 'three';
 import { Measurement, type MeasurementDeps } from '../../src/renderer/features/measurement';
 
 // Single JSDOM window shared across tests; the Measurement module looks up
 // #measure-toggle / #measure-readout / #measure-status by id directly, so we
 // install a tiny Tools panel on demand.
-const dom = new JSDOM('<!doctype html><html><body></body></html>');
+const dom = createDom('<!doctype html><html><body></body></html>');
 (globalThis as { document: Document }).document = dom.window.document;
 (globalThis as { window: Window }).window = dom.window as unknown as Window;
 

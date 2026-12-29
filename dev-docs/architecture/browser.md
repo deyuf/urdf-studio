@@ -55,7 +55,7 @@ generation methods.
    - `discoverPackages([vfs.root, ...extraRoots])` — recursive scan via
      `io.readdir`/`io.readText`.
    - `renderRobotDocument(absPath, packages, xacroArgs)` — xacro
-     expansion using `globalThis.DOMParser` (no jsdom!).
+     expansion using `globalThis.DOMParser` (no xmldom).
    - `analyzeUrdf(urdf, absPath, packages)` — link/joint graph, mesh
      resolution, inertia checks.
    - `loadSemanticMetadata(semanticFiles, packages)` — SRDF + YAML.
